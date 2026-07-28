@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shaas — AI is a better way of thinking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#050507;
+  --silver:#C0C0C0;
+  --silver-dim:#7C7C86;
+  --silver-faint:#4E4E58;
+  --chalk:#F2F2F5;
+  --violet:#9D4EDD;
+  --hair:rgba(192,192,192,.14);
+  --hair-lit:rgba(192,192,192,.3);
+  --display:'Playfair Display',Georgia,serif;
+  --body:'Inter',-apple-system,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+  --rail:clamp(20px,6vw,110px);
+  --gut:clamp(22px,4.5vw,66px);
+  --out:cubic-bezier(.16,1,.3,1);
+  --io:cubic-bezier(.65,0,.35,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--void);color:var(--silver);
+  font-family:var(--body);font-weight:300;font-size:16px;line-height:1.75;
+  letter-spacing:-.011em;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+::selection{background:var(--violet);color:#fff}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit;background:none;border:0}
+:focus-visible{outline:1px solid var(--violet);outline-offset:5px}
+
+/* ── THE WORLD ───────────────────────────────────── */
+#world{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%}
+/* fallback when WebGL is unavailable — still intentional, never broken */
+#fallback{
+  position:fixed;inset:0;z-index:0;display:none;
+  background:
+    radial-gradient(70vmax 52vmax at 74% 14%, rgba(157,78,221,.26), transparent 66%),
+    radial-gradient(56vmax 44vmax at 12% 92%, rgba(157,78,221,.13), transparent 68%),
+    #050507;
+}
+body.no-gl #world{display:none}
+body.no-gl #fallback{display:block}
+
+/* horizon rule — the one piece of world furniture that is DOM, not shader */
+.horizon{
+  position:fixed;left:0;right:0;top:50%;height:1px;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(192,192,192,.10) 22%,rgba(192,192,192,.10) 78%,transparent);
+  opacity:0;transition:opacity 1.2s var(--out);
+}
+body.is-travelling .horizon{opacity:1}
+
+/* ── CHROME ──────────────────────────────────────── */
+.chrome{
+  position:fixed;top:0;left:0;right:0;z-index:60;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:24px var(--gut) 24px calc(var(--rail) + 22px);
+  transition:padding .6s var(--out);
+}
+.chrome.sunk{padding-top:15px;padding-bottom:15px}
+.mark{font-family:var(--display);font-size:19px;color:var(--chalk);letter-spacing:-.02em}
+.mark i{font-style:normal;color:var(--violet)}
+
+/* nav teaches position in the sequence, per the IA */
+.index{display:flex;align-items:center;gap:clamp(8px,1.5vw,20px)}
+.index button{
+  font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--silver-faint);padding:7px 0;position:relative;
+  transition:color .3s var(--out);
+}
+.index button:hover{color:var(--silver)}
+.index button.on{color:var(--chalk)}
+.index button::after{
+  content:'';position:absolute;left:0;right:0;bottom:1px;height:1px;background:var(--violet);
+  transform:scaleX(0);transform-origin:left;transition:transform .5s var(--out);
+}
+.index button.on::after{transform:scaleX(1)}
+.index em{font-style:normal;color:var(--silver-faint);opacity:.4;font-size:9px}
+
+/* depth gauge — how far into the world you are */
+.gauge{
+  position:fixed;left:var(--rail);top:0;bottom:0;width:1px;z-index:40;pointer-events:none;
+  background:linear-gradient(180deg,transparent,var(--hair) 10%,var(--hair) 90%,transparent);
+}
+.gauge b{
+  position:absolute;left:-1px;top:0;width:3px;height:0;
+  background:var(--violet);box-shadow:0 0 18px 2px rgba(157,78,221,.55);
+}
+.gauge u{
+  position:absolute;left:9px;font-family:var(--mono);font-size:9px;letter-spacing:.16em;
+  color:var(--silver-faint);text-decoration:none;white-space:nowrap;
+  transform:translateY(-50%);opacity:0;transition:opacity .4s var(--out)
+}
+body.is-travelling .gauge u{opacity:1}
+
+/* ── LAYOUT ──────────────────────────────────────── */
+.stage{position:relative;z-index:10}
+.loc{display:none}
+.loc.here{display:block;animation:arrive 1s var(--out) both}
+@keyframes arrive{from{opacity:0}to{opacity:1}}
+
+.bay{padding-left:calc(var(--rail) + var(--gut));padding-right:var(--gut);max-width:1600px}
+.tall{padding-top:clamp(84px,13vh,168px);padding-bottom:clamp(84px,13vh,168px)}
+.mid{padding-top:clamp(56px,8vh,104px);padding-bottom:clamp(56px,8vh,104px)}
+.rule{height:1px;background:var(--hair);margin:0 var(--gut) 0 calc(var(--rail) + var(--gut))}
+
+.tag{font-family:var(--mono);font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--silver-faint)}
+.tag.v{color:var(--violet)}
+.eyebrow{display:flex;align-items:center;gap:15px;margin-bottom:clamp(26px,4vh,46px)}
+.eyebrow i{display:block;width:clamp(24px,4vw,56px);height:1px;background:var(--violet)}
+
+/* marginalia */
+.spread{display:grid;grid-template-columns:minmax(0,12rem) minmax(0,34rem);gap:clamp(24px,5vw,80px);align-items:start}
+.marg{font-family:var(--mono);font-size:10.5px;line-height:1.9;color:var(--silver-faint);padding-top:.55em}
+.marg b{display:block;color:var(--violet);font-weight:400;letter-spacing:.2em;text-transform:uppercase;font-size:9.5px;margin-bottom:.85em}
+
+.rise{opacity:0;transform:translateY(20px);transition:opacity .6s var(--io),transform .6s var(--io)}
+.rise.in{opacity:1;transform:none}
+
+/* ── TYPE ────────────────────────────────────────── */
+.hero{min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-top:clamp(110px,16vh,190px);padding-bottom:clamp(50px,8vh,96px)}
+.thesis{
+  font-family:var(--display);font-weight:400;
+  font-size:clamp(2.6rem,7.6vw,7.4rem);line-height:1.0;letter-spacing:-.033em;
+  color:var(--chalk);max-width:17ch;
+}
+.thesis em{font-style:italic;color:var(--violet)}
+.ch{display:inline-block;opacity:0;transform:translateY(.42em) rotateX(-52deg);transform-origin:50% 100%}
+.lit .ch{animation:chIn .95s var(--out) both}
+@keyframes chIn{to{opacity:1;transform:none}}
+
+.lede{max-width:34rem;font-size:clamp(15px,1.15vw,17.5px);line-height:1.82;color:var(--silver);margin-top:clamp(30px,4.6vh,54px)}
+.lede b{color:var(--chalk);font-weight:400}
+
+.big{font-family:var(--display);font-weight:400;font-size:clamp(1.3rem,2.4vw,2.4rem);line-height:1.36;letter-spacing:-.02em;color:var(--silver)}
+.big strong{color:var(--chalk);font-weight:400}
+.big em{font-style:italic;color:var(--violet)}
+.big p+p{margin-top:1.05em}
+
+.head{padding-top:clamp(126px,18vh,212px);padding-bottom:clamp(38px,5.5vh,70px)}
+.head h1{font-family:var(--display);font-weight:400;font-size:clamp(2.8rem,7.2vw,6.8rem);line-height:.96;letter-spacing:-.036em;color:var(--chalk)}
+.head h1 em{font-style:italic;color:var(--violet)}
+.head .lede{margin-top:clamp(22px,3.4vh,40px)}
+
+/* ── DRAWERS ─────────────────────────────────────── */
+.cab{border-top:1px solid var(--hair)}
+.dw{
+  display:block;width:100%;text-align:left;border-bottom:1px solid var(--hair);
+  padding:clamp(26px,4vh,48px) var(--gut) clamp(26px,4vh,48px) calc(var(--rail) + var(--gut));
+  position:relative;overflow:hidden;
+}
+.dw::after{
+  content:'';position:absolute;left:calc(var(--rail) + var(--gut));right:var(--gut);bottom:-1px;height:1px;
+  background:var(--violet);transform:scaleX(0);transform-origin:left;transition:transform .7s var(--out);
+}
+.dw:hover::after{transform:scaleX(1)}
+.dwr{display:grid;grid-template-columns:auto 1fr auto;gap:clamp(18px,3.6vw,54px);align-items:baseline}
+.dwn{font-family:var(--display);font-size:clamp(1.7rem,4.2vw,3.8rem);line-height:1.04;letter-spacing:-.03em;color:var(--chalk);transition:transform .7s var(--out)}
+.dw:hover .dwn{transform:translateX(clamp(5px,1vw,16px))}
+.dwd{margin-top:.8em;font-size:14px;line-height:1.8;color:var(--silver-dim);max-width:30rem;transition:color .3s var(--out),transform .7s var(--out)}
+.dw:hover .dwd{color:var(--silver);transform:translateX(clamp(5px,1vw,16px))}
+.dwp{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--silver-faint);white-space:nowrap;display:flex;align-items:center;gap:9px;transition:color .3s var(--out)}
+.dwp i{display:block;width:18px;height:1px;background:currentColor;transition:width .6s var(--out)}
+.dw:hover .dwp{color:var(--violet)}
+.dw:hover .dwp i{width:34px}
+.dwref{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--silver-faint);padding-top:.5em;transition:color .3s var(--out)}
+.dw:hover .dwref{color:var(--violet)}
+
+/* ── PLATES ──────────────────────────────────────── */
+.plates{border-top:1px solid var(--hair)}
+.pl{
+  border-bottom:1px solid var(--hair);
+  padding:clamp(24px,3.4vh,42px) var(--gut) clamp(24px,3.4vh,42px) calc(var(--rail) + var(--gut));
+  display:grid;grid-template-columns:5rem 1fr minmax(0,21rem);gap:clamp(16px,3.2vw,52px);align-items:start;
+  position:relative;
+}
+.pl::after{content:'';position:absolute;left:calc(var(--rail) + var(--gut));right:var(--gut);bottom:-1px;height:1px;background:var(--violet);transform:scaleX(0);transform-origin:left;transition:transform .8s var(--out)}
+.pl:hover::after{transform:scaleX(1)}
+.plr{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;color:var(--silver-faint);padding-top:.5em;transition:color .3s var(--out)}
+.pl:hover .plr{color:var(--violet)}
+.plt{font-family:var(--display);font-weight:400;font-size:clamp(1.3rem,2.4vw,2.2rem);line-height:1.15;letter-spacing:-.025em;color:var(--chalk)}
+.plt em{font-style:italic;color:var(--violet)}
+.plf{margin-top:.65em;font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--silver-faint)}
+.plb{font-size:14px;line-height:1.85;color:var(--silver-dim);padding-top:.35em}
+.plb strong{color:var(--silver);font-weight:400}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:1.05em}
+.tags span{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--silver-faint);border:1px solid var(--hair);padding:5px 8px;border-radius:4px;transition:border-color .3s var(--out),color .3s var(--out)}
+.pl:hover .tags span{border-color:var(--hair-lit);color:var(--silver-dim)}
+
+/* ── EXHIBITS ────────────────────────────────────── */
+.ex{border-top:1px solid var(--hair);padding:clamp(46px,7vh,98px) var(--gut) clamp(46px,7vh,98px) calc(var(--rail) + var(--gut))}
+.exh{display:flex;align-items:baseline;gap:clamp(14px,2.8vw,38px);flex-wrap:wrap}
+.exn{font-family:var(--display);font-style:italic;font-size:clamp(2.2rem,5vw,4.6rem);line-height:.86;color:rgba(157,78,221,.42);flex-shrink:0;transition:color .7s var(--out)}
+.ex:hover .exn{color:rgba(157,78,221,.85)}
+.ext{font-family:var(--display);font-weight:400;font-size:clamp(1.4rem,2.9vw,2.7rem);line-height:1.1;letter-spacing:-.028em;color:var(--chalk);max-width:26ch}
+.exm{margin-top:1.4em;display:flex;gap:clamp(12px,2.4vw,32px);flex-wrap:wrap}
+.exm span{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--silver-faint)}
+.beats{margin-top:clamp(30px,4.6vh,56px);display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--hair)}
+.bt{padding:clamp(20px,3vh,32px) clamp(16px,2.2vw,36px) 0 0;border-right:1px solid var(--hair)}
+.bt:last-child{border-right:0;padding-right:0}
+.bt h4{font-family:var(--mono);font-size:9.5px;font-weight:400;letter-spacing:.2em;text-transform:uppercase;color:var(--violet);margin-bottom:1em}
+.bt p{font-size:14px;line-height:1.82;color:var(--silver-dim)}
+.res{margin-top:clamp(26px,4vh,48px);display:flex;align-items:baseline;gap:clamp(14px,2.4vw,32px);flex-wrap:wrap;padding-top:clamp(22px,3.2vh,36px);border-top:1px solid var(--hair)}
+.resf{font-family:var(--display);font-size:clamp(2.4rem,5.6vw,5.2rem);line-height:.86;letter-spacing:-.04em;color:var(--chalk)}
+.resf em{font-style:italic;color:var(--violet);font-size:.5em}
+.resc{font-size:14px;line-height:1.75;color:var(--silver-dim);max-width:26rem}
+
+/* ── ARC ─────────────────────────────────────────── */
+.arc{position:relative;padding-left:clamp(28px,4.6vw,60px);margin-top:clamp(30px,4.6vh,54px)}
+.arc::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:linear-gradient(180deg,var(--violet) 0,var(--violet) 16%,var(--hair-lit) 44%,var(--hair) 100%)}
+.nd{position:relative;padding-bottom:clamp(34px,5.2vh,62px)}
+.nd:last-child{padding-bottom:0}
+.nd::before{content:'';position:absolute;left:calc(clamp(28px,4.6vw,60px) * -1);top:10px;width:9px;height:9px;border-radius:50%;background:var(--void);border:1px solid var(--hair-lit);transform:translateX(-4px)}
+.nd.now::before{background:var(--violet);border-color:var(--violet);box-shadow:0 0 0 4px rgba(157,78,221,.17),0 0 18px 3px rgba(157,78,221,.45)}
+.ndw{font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--silver-faint);margin-bottom:.7em}
+.nd.now .ndw{color:var(--violet)}
+.ndt{font-family:var(--display);font-weight:400;font-size:clamp(1.25rem,2.4vw,2.1rem);line-height:1.15;letter-spacing:-.026em;color:var(--chalk);margin-bottom:.55em}
+.ndn{font-size:14px;line-height:1.82;color:var(--silver-dim);max-width:34rem}
+
+/* ── MECHANISM GRID ──────────────────────────────── */
+.mech{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14.5rem),1fr));gap:1px;background:var(--hair);margin-top:clamp(30px,4.6vh,54px);border:1px solid var(--hair)}
+.mech>div{background:rgba(5,5,7,.55);padding:clamp(20px,3vw,32px);transition:background .5s var(--out)}
+.mech>div:hover{background:rgba(157,78,221,.06)}
+.mech h4{font-family:var(--display);font-weight:400;font-size:1.3rem;letter-spacing:-.02em;color:var(--chalk);margin-bottom:.5em}
+.mech h4 em{font-style:italic;color:var(--violet)}
+.mech p{font-size:13px;line-height:1.8;color:var(--silver-dim)}
+.mech .tag{display:block;margin-bottom:1.4em}
+
+/* ── WRITING ─────────────────────────────────────── */
+.posts{border-top:1px solid var(--hair)}
+.po{display:grid;grid-template-columns:8rem 1fr;gap:clamp(16px,3vw,48px);align-items:baseline;border-bottom:1px solid var(--hair);
+  padding:clamp(22px,3.2vh,38px) var(--gut) clamp(22px,3.2vh,38px) calc(var(--rail) + var(--gut));position:relative;text-align:left;width:100%}
+.po::after{content:'';position:absolute;left:calc(var(--rail) + var(--gut));right:var(--gut);bottom:-1px;height:1px;background:var(--violet);transform:scaleX(0);transform-origin:left;transition:transform .7s var(--out)}
+.po:hover::after{transform:scaleX(1)}
+.pom{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--silver-faint)}
+.pot{font-family:var(--display);font-weight:400;font-size:clamp(1.2rem,2.2vw,2rem);line-height:1.2;letter-spacing:-.024em;color:var(--chalk);transition:transform .7s var(--out)}
+.po:hover .pot{transform:translateX(clamp(4px,.8vw,12px))}
+.pox{margin-top:.6em;font-size:13.5px;line-height:1.8;color:var(--silver-dim);max-width:36rem}
+
+/* ── FORM ────────────────────────────────────────── */
+.form{margin-top:clamp(40px,6vh,74px);max-width:37rem}
+.fd{margin-bottom:clamp(24px,3.6vh,40px)}
+.fd label{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--silver-faint);margin-bottom:.85em;transition:color .3s var(--out)}
+.fd input,.fd textarea{width:100%;display:block;border-bottom:1px solid var(--hair);padding:0 0 11px;font-size:16.5px;color:var(--chalk);resize:none}
+.fd textarea{line-height:1.7}
+.fd input::placeholder,.fd textarea::placeholder{color:var(--silver-faint)}
+.fd input:focus,.fd textarea:focus{outline:0;border-color:var(--violet)}
+.fd:focus-within label{color:var(--violet)}
+.send{display:inline-flex;align-items:center;gap:13px;font-family:var(--mono);font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--chalk);border:1px solid var(--hair-lit);padding:16px 28px;border-radius:4px;position:relative;overflow:hidden;transition:border-color .3s var(--out),color .3s var(--out)}
+.send span,.send i{position:relative;z-index:2}
+.send i{display:block;width:20px;height:1px;background:currentColor;transition:width .5s var(--out)}
+.send::before{content:'';position:absolute;inset:0;background:var(--violet);transform:translateY(101%);transition:transform .5s var(--out)}
+.send:hover{border-color:var(--violet);color:#fff}
+.send:hover::before{transform:none}
+.send:hover i{width:34px}
+.chans{margin-top:clamp(48px,7vh,88px);padding-top:clamp(24px,3.6vh,38px);border-top:1px solid var(--hair);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:clamp(18px,2.8vw,38px)}
+.chans .tag{display:block;margin-bottom:.8em}
+.chans a{font-family:var(--display);font-size:1.25rem;color:var(--silver);letter-spacing:-.02em;position:relative;display:inline-block;transition:color .3s var(--out)}
+.chans a::after{content:'';position:absolute;left:0;right:0;bottom:-3px;height:1px;background:var(--violet);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--out)}
+.chans a:hover{color:var(--chalk)}
+.chans a:hover::after{transform:scaleX(1)}
+
+/* ── TAIL ────────────────────────────────────────── */
+.tail{margin-top:clamp(56px,9vh,128px);border-top:1px solid var(--hair);padding:clamp(30px,4.6vh,50px) var(--gut) clamp(28px,3.8vh,42px) calc(var(--rail) + var(--gut));display:flex;justify-content:space-between;align-items:flex-end;gap:22px;flex-wrap:wrap}
+.tail p:first-child{font-family:var(--display);font-size:1.05rem;color:var(--silver-dim);letter-spacing:-.02em}
+.tail p:first-child i{font-style:normal;color:var(--violet)}
+.tail p:last-child{font-family:var(--mono);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--silver-faint);text-align:right}
+
+/* ── RESPONSIVE ──────────────────────────────────── */
+@media (max-width:1080px){
+  .pl{grid-template-columns:4rem 1fr}
+  .plb{grid-column:2;padding-top:1em}
+  .beats{grid-template-columns:1fr;border-top:0}
+  .bt{border-right:0;border-top:1px solid var(--hair);padding-right:0;padding-bottom:clamp(18px,2.6vh,26px)}
+}
+@media (max-width:860px){
+  .spread{grid-template-columns:1fr;gap:20px}
+  .marg{padding-top:0;order:-1}
+  .dwr{grid-template-columns:auto 1fr;gap:16px}
+  .dwp{grid-column:2;padding-top:1.3em}
+  .po{grid-template-columns:1fr;gap:8px}
+  .res{flex-direction:column;align-items:flex-start}
+  .gauge u{display:none}
+}
+@media (max-width:640px){
+  :root{--rail:18px}
+  .chrome{padding-left:calc(var(--rail) + 16px)}
+  .index{
+    position:fixed;left:0;right:0;bottom:0;z-index:70;
+    justify-content:space-between;gap:0;
+    padding:12px 10px calc(12px + env(safe-area-inset-bottom,0px));
+    background:rgba(5,5,7,.9);border-top:1px solid var(--hair);
+  }
+  .index button{flex:1;text-align:center;font-size:8.5px;letter-spacing:.05em;padding:4px 1px}
+  .index button::after{left:20%;right:20%}
+  .index em{display:none}
+  .stage{padding-bottom:66px}
+  .pl{grid-template-columns:1fr}
+  .plr{padding-top:0}
+  .plb{grid-column:1}
+  .tail{flex-direction:column;align-items:flex-start}
+  .tail p:last-child{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .rise{opacity:1;transform:none}
+  .ch{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<canvas id="world" aria-hidden="true"></canvas>
+<div id="fallback" aria-hidden="true"></div>
+<div class="horizon" aria-hidden="true"></div>
+<div class="gauge" aria-hidden="true"><b id="gb"></b><u id="gu"></u></div>
+
+<header class="chrome" id="chrome">
+  <a class="mark" href="#" data-go="home">shaas<i>.</i>ai</a>
+  <nav class="index" id="index">
+    <button data-go="home" class="on">Home</button>
+    <button data-go="thinking">Thinking</button>
+    <button data-go="work">Work</button>
+    <button data-go="valor">Valor</button>
+    <button data-go="writing">Writing</button>
+    <button data-go="about">About</button>
+    <button data-go="connect">Connect</button>
+  </nav>
+</header>
+
+<main class="stage" id="stage">
+
+<!-- ═══ HOME ═══ -->
+<section class="loc here" id="loc-home">
+  <div class="bay hero" id="hero">
+    <div class="eyebrow"><i></i><p class="tag">Making invisible thinking visible</p></div>
+    <h1 class="thesis" data-split>AI is a better way of thinking, not just a <em>better tool.</em></h1>
+    <p class="lede">
+      The future belongs to people who can repeatedly transform ideas into reality.
+      <b>Technology should reduce the distance between imagination and execution.</b>
+    </p>
+  </div>
+
+  <div class="rule"></div>
+
+  <div class="bay tall">
+    <div class="spread rise">
+      <div class="marg"><b>Why this exists</b>A portfolio shows finished work. This shows judgment.</div>
+      <div class="big">
+        <p>AI is not valuable because it replaces humans. It is valuable because it <em>expands what humans are capable of becoming.</em></p>
+        <p><strong>This is not a portfolio.</strong> It is a transparent window into how one person thinks — the models, the tradeoffs, the reasoning that usually stays private.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="cab rise">
+    <button class="dw" data-go="thinking">
+      <div class="dwr">
+        <p class="dwref">01</p>
+        <div><h3 class="dwn">Thinking</h3><p class="dwd">How does this person think? Six frameworks, written to be argued with.</p></div>
+        <p class="dwp"><span>Enter</span><i></i></p>
+      </div>
+    </button>
+    <button class="dw" data-go="work">
+      <div class="dwr">
+        <p class="dwref">02</p>
+        <div><h3 class="dwn">Work</h3><p class="dwd">Can the philosophy actually produce results? Four engagements, reasoning shown.</p></div>
+        <p class="dwp"><span>Enter</span><i></i></p>
+      </div>
+    </button>
+    <button class="dw" data-go="valor">
+      <div class="dwr">
+        <p class="dwref">03</p>
+        <div><h3 class="dwn">Valor</h3><p class="dwd">What is this building toward? Infrastructure so reasoning compounds.</p></div>
+        <p class="dwp"><span>Enter</span><i></i></p>
+      </div>
+    </button>
+  </div>
+
+  <div class="bay tall">
+    <div class="spread rise">
+      <div class="marg"><b>Standing test</b>Applied to every decision here.</div>
+      <div class="big"><p>Does this help someone <em>think differently?</em></p></div>
+    </div>
+  </div>
+
+  <footer class="tail"><p>shaas<i>.</i>ai</p><p>Visual prototype<br>World draft 01</p></footer>
+</section>
+
+<!-- ═══ THINKING ═══ -->
+<section class="loc" id="loc-thinking">
+  <div class="bay head">
+    <div class="eyebrow"><i></i><p class="tag">Location 02 · Six frameworks</p></div>
+    <h1>Thinking</h1>
+    <p class="lede">Frameworks I actually use, written to be argued with. <b>None are original.</b> They are assembled from other people's work and tested against real decisions until the edges wore down.</p>
+  </div>
+  <div class="plates rise">
+    <article class="pl"><p class="plr">01</p>
+      <div><h3 class="plt">Systems before <em>symptoms</em></h3><p class="plf">Structural</p></div>
+      <div class="plb"><strong>Recurrence is the tell.</strong> A problem that returns is an output being treated as a cause. The structure regenerating it is usually a delay, a misaimed incentive, or information that never reaches whoever can act.
+      <div class="tags"><span>Feedback</span><span>Leverage</span><span>Delay</span></div></div></article>
+    <article class="pl"><p class="plr">02</p>
+      <div><h3 class="plt">Decisions are <em>information purchases</em></h3><p class="plf">Decision</p></div>
+      <div class="plb"><strong>You will never have enough to be sure.</strong> Stop optimising for the right answer. Ask what the cheapest thing is that would tell you you're wrong.
+      <div class="tags"><span>Uncertainty</span><span>Reversibility</span></div></div></article>
+    <article class="pl"><p class="plr">03</p>
+      <div><h3 class="plt">Amplify, don't <em>replace</em></h3><p class="plf">Capability</p></div>
+      <div class="plb"><strong>A tool that removes judgment removes the person.</strong> Separate what is judgment from what is only volume, then automate exactly one of them.
+      <div class="tags"><span>Judgment</span><span>Automation</span><span>Trust</span></div></div></article>
+    <article class="pl"><p class="plr">04</p>
+      <div><h3 class="plt">Clarity <em>compounds</em></h3><p class="plf">Communication</p></div>
+      <div class="plb"><strong>Ambiguity charges interest.</strong> Every unclear sentence is re-read, misread, and rebuilt downstream. Clarity is the only improvement that multiplies across everyone who touches the work.
+      <div class="tags"><span>Writing</span><span>Alignment</span></div></div></article>
+    <article class="pl"><p class="plr">05</p>
+      <div><h3 class="plt">Thinking is a <em>process</em>, not an event</h3><p class="plf">Iteration</p></div>
+      <div class="plb"><strong>First drafts of thought are supposed to be bad.</strong> Reasoning treated as a single sitting produces confident nonsense. Treated as passes, it produces something that survives contact.
+      <div class="tags"><span>Drafting</span><span>Revision</span></div></div></article>
+    <article class="pl"><p class="plr">06</p>
+      <div><h3 class="plt">Knowing is not <em>understanding</em></h3><p class="plf">Learning</p></div>
+      <div class="plb"><strong>You know it if you can repeat it. You understand it if you can rebuild it.</strong> The test is whether you can predict what breaks when one part changes.
+      <div class="tags"><span>Models</span><span>Transfer</span></div></div></article>
+  </div>
+  <footer class="tail"><p>shaas<i>.</i>ai</p><p>Location 02<br>Placeholder content</p></footer>
+</section>
+
+<!-- ═══ WORK ═══ -->
+<section class="loc" id="loc-work">
+  <div class="bay head">
+    <div class="eyebrow"><i></i><p class="tag">Location 03 · Four engagements</p></div>
+    <h1>Work</h1>
+    <p class="lede">Documented the way I would want to read them: what was actually wrong, what I tried, <b>what I got wrong first</b>, and what changed.</p>
+  </div>
+  <article class="ex rise">
+    <div class="exh"><p class="exn">01</p><div><h2 class="ext">Decisions were slow because nobody knew what would change their mind</h2>
+      <div class="exm"><span>Systems design</span><span>Ops · 40 people</span><span>11 weeks</span></div></div></div>
+    <div class="beats">
+      <div class="bt"><h4>What was wrong</h4><p>Every decision escalated. Leadership was the bottleneck not because they were needed, but because nobody below them knew what evidence would settle a question.</p></div>
+      <div class="bt"><h4>What I did</h4><p>Made the disconfirming condition mandatory. Every proposal stated up front the observation that would make it wrong. Cheap tests ran before meetings, not after.</p></div>
+      <div class="bt"><h4>What I got wrong</h4><p>The first version was a template. It was ignored for six weeks. It only worked once it became a question asked out loud in the room.</p></div>
+    </div>
+    <div class="res"><p class="resf">40<em>%</em></p><p class="resc">Reduction in decision cycle time. The number that mattered more: escalations halved, because arguments resolved where the information was.</p></div>
+  </article>
+  <article class="ex rise">
+    <div class="exh"><p class="exn">02</p><div><h2 class="ext">The technical work was right and the stakeholders still said no</h2>
+      <div class="exm"><span>Communication</span><span>Platform org</span><span>7 weeks</span></div></div></div>
+    <div class="beats">
+      <div class="bt"><h4>What was wrong</h4><p>Proposals rejected on grounds the authors considered already answered. The answers existed — buried in appendices nobody opened.</p></div>
+      <div class="bt"><h4>What I did</h4><p>Inverted the documents. Argument first, evidence behind it, reasoning shown rather than summarised, then read aloud to someone outside the team before sending.</p></div>
+      <div class="bt"><h4>What I got wrong</h4><p>I assumed it was a writing problem. It was a reading-order problem — sequence mattered more than prose.</p></div>
+    </div>
+    <div class="res"><p class="resf">60<em>→</em>95<em>%</em></p><p class="resc">Alignment at first review. Rework fell roughly a third, entirely from decisions not being relitigated.</p></div>
+  </article>
+  <article class="ex rise">
+    <div class="exh"><p class="exn">03</p><div><h2 class="ext">The tools were faster and the team was slower</h2>
+      <div class="exm"><span>Product design</span><span>Research group</span><span>14 weeks</span></div></div></div>
+    <div class="beats">
+      <div class="bt"><h4>What was wrong</h4><p>Automation had been aimed at the interesting part of the work. People spent the day checking outputs they no longer understood, and trusted none of it.</p></div>
+      <div class="bt"><h4>What I did</h4><p>Moved the machine to the edges — retrieval, formatting, volume — and gave judgment back. The system proposes; a person decides; the boundary is visible on screen.</p></div>
+      <div class="bt"><h4>What I got wrong</h4><p>Throughput dipped three weeks before it climbed. I had not warned anyone, which nearly ended the project.</p></div>
+    </div>
+    <div class="res"><p class="resf">3<em>×</em></p><p class="resc">Throughput after the dip. Reported satisfaction rose alongside it — the part I had been told to expect a tradeoff on.</p></div>
+  </article>
+  <article class="ex rise">
+    <div class="exh"><p class="exn">04</p><div><h2 class="ext">Every new hire rebuilt reasoning that already existed</h2>
+      <div class="exm"><span>Knowledge architecture</span><span>Consultancy · 120 people</span><span>Ongoing</span></div></div></div>
+    <div class="beats">
+      <div class="bt"><h4>What was wrong</h4><p>Nine years of thinking sat in documents nobody could find, indexed by project name — useless to anyone who was not on the project.</p></div>
+      <div class="bt"><h4>What I did</h4><p>Indexed by problem shape instead of client. Made relationships between decisions explicit, so a new question could find old reasoning that already applied.</p></div>
+      <div class="bt"><h4>What I got wrong</h4><p>Built the graph before the writing habit. An elegant structure over inconsistent inputs is a faster route to bad answers.</p></div>
+    </div>
+    <div class="res"><p class="resf">5<em>×</em></p><p class="resc">Reuse of prior reasoning. Onboarding halved. This became the seed of Valor.</p></div>
+  </article>
+  <footer class="tail"><p>shaas<i>.</i>ai</p><p>Location 03<br>Placeholder content</p></footer>
+</section>
+
+<!-- ═══ VALOR ═══ -->
+<section class="loc" id="loc-valor">
+  <div class="bay head">
+    <div class="eyebrow"><i></i><p class="tag">Location 04 · In development</p></div>
+    <h1>Valor<em>.</em></h1>
+    <p class="lede">Organisations lose their best thinking when the people who did it move on. <b>Valor is the attempt to stop that</b> — not a documentation tool, but infrastructure for reasoning that compounds.</p>
+  </div>
+  <div class="bay mid" style="padding-top:0">
+    <div class="spread rise">
+      <div class="marg"><b>The wager</b>That reasoning is an asset, and most companies treat it as exhaust.</div>
+      <div class="big">
+        <p>Companies archive their <strong>conclusions</strong> and throw away the arguments.</p>
+        <p>The next person inherits the answer without the conditions it depended on — and applies it, confidently, where it no longer holds.</p>
+      </div>
+    </div>
+  </div>
+  <div class="bay mid" style="padding-top:0">
+    <p class="tag v rise">The mechanism</p>
+    <div class="mech rise">
+      <div><p class="tag">01</p><h4>Capture</h4><p>Record the question, the options considered, and the condition that would have changed the answer. The decision alone is nearly worthless.</p></div>
+      <div><p class="tag">02</p><h4>Connect</h4><p>Index by problem shape, not project. A new question should surface reasoning from an unrelated engagement that happens to fit.</p></div>
+      <div><p class="tag">03</p><h4>Compound</h4><p>Reasoning gets reused rather than rebuilt. The archive grows more valuable instead of harder to search.</p></div>
+      <div><p class="tag">04</p><h4><em>Clarify</em></h4><p>The side effect that matters most. Writing reasoning down for someone else exposes the parts that were never actually reasoned.</p></div>
+    </div>
+  </div>
+  <div class="bay mid" style="padding-top:0">
+    <p class="tag v rise">Where it stands</p>
+    <div class="arc rise">
+      <div class="nd now"><p class="ndw">Now</p><h3 class="ndt">Publish in the open</h3><p class="ndn">This site is phase one. Before asking a company to make its reasoning visible, the argument has to survive being made in public, at my own expense.</p></div>
+      <div class="nd"><p class="ndw">Next</p><h3 class="ndt">Capture people will actually use</h3><p class="ndn">The hard problem is not storage, it is friction. If recording reasoning costs more than skipping it, it gets skipped. Every time.</p></div>
+      <div class="nd"><p class="ndw">Then</p><h3 class="ndt">Relationships between decisions</h3><p class="ndn">Making the connective tissue explicit — which decisions depend on which assumptions, and what invalidates them.</p></div>
+      <div class="nd"><p class="ndw">Later</p><h3 class="ndt">Assistance, not answers</h3><p class="ndn">A system that surfaces the reasoning you should have read, and says nothing when it has nothing useful. Restraint is the feature.</p></div>
+    </div>
+  </div>
+  <footer class="tail"><p>shaas<i>.</i>ai</p><p>Location 04<br>Placeholder content</p></footer>
+</section>
+
+<!-- ═══ WRITING ═══ -->
+<section class="loc" id="loc-writing">
+  <div class="bay head">
+    <div class="eyebrow"><i></i><p class="tag">Location 05 · Long form</p></div>
+    <h1>Writing</h1>
+    <p class="lede">How the thinking evolves. <b>Published while still being figured out</b>, which means some of it will age badly — that is the point of dating it.</p>
+  </div>
+  <div class="posts rise">
+    <button class="po"><p class="pom">Jun 2026 · 9 min</p><div><h3 class="pot">The capability thesis</h3><p class="pox">Why the question is not whether AI replaces people, but which part of the work is judgment and which is only volume.</p></div></button>
+    <button class="po"><p class="pom">May 2026 · 6 min</p><div><h3 class="pot">Ambiguity charges interest</h3><p class="pox">A short argument that clarity is the only improvement in an organisation that multiplies rather than adds.</p></div></button>
+    <button class="po"><p class="pom">Apr 2026 · 11 min</p><div><h3 class="pot">Looking for the loop</h3><p class="pox">Systems thinking stops being abstract the moment you go looking for the specific structure regenerating a problem.</p></div></button>
+    <button class="po"><p class="pom">Mar 2026 · 7 min</p><div><h3 class="pot">What would change your mind</h3><p class="pox">The single question that did more for decision quality than any framework I have deployed.</p></div></button>
+    <button class="po"><p class="pom">Feb 2026 · 8 min</p><div><h3 class="pot">Against the tidy case study</h3><p class="pox">Why publishing only the version where everything worked makes the work less useful to everyone reading it.</p></div></button>
+  </div>
+  <footer class="tail"><p>shaas<i>.</i>ai</p><p>Location 05<br>Placeholder content</p></footer>
+</section>
+
+<!-- ═══ ABOUT ═══ -->
+<section class="loc" id="loc-about">
+  <div class="bay head">
+    <div class="eyebrow"><i></i><p class="tag">Location 06 · Who built this</p></div>
+    <h1>About</h1>
+    <p class="lede">Systems thinker and AI strategist. <b>Demonstrating human-AI collaboration in practice</b> rather than describing it.</p>
+  </div>
+  <div class="bay mid" style="padding-top:0">
+    <div class="spread rise">
+      <div class="marg"><b>Trust signal</b>Demonstrated judgment, not credentials.</div>
+      <div class="big">
+        <p>Most of the work happens in private. Reasoning, frameworks, the decisions that did not survive.</p>
+        <p><strong>This site inverts that</strong> — so you can judge the thinking rather than <em>the résumé.</em></p>
+      </div>
+    </div>
+  </div>
+  <div class="bay mid" style="padding-top:0">
+    <p class="tag v rise">What I work on</p>
+    <div class="mech rise">
+      <div><p class="tag">01</p><h4>Systems</h4><p>Understanding how complex systems behave. Feedback, leverage, and the delays that hide consequence.</p></div>
+      <div><p class="tag">02</p><h4>Capability</h4><p>Designing tools that expand what people can do rather than removing the part where they decide.</p></div>
+      <div><p class="tag">03</p><h4>Clarity</h4><p>Making complex ideas understandable without making them smaller.</p></div>
+      <div><p class="tag">04</p><h4><em>Implementation</em></h4><p>Hands on the thing. Thinking only counts once it has been built and has survived contact.</p></div>
+    </div>
+  </div>
+  <div class="bay tall">
+    <div class="spread rise">
+      <div class="marg"><b>Audience</b>Deliberately small and exceptional.</div>
+      <div class="big"><p>Success is simple: visitors leave <em>thinking differently.</em></p></div>
+    </div>
+  </div>
+  <footer class="tail"><p>shaas<i>.</i>ai</p><p>Location 06<br>Placeholder content</p></footer>
+</section>
+
+<!-- ═══ CONNECT ═══ -->
+<section class="loc" id="loc-connect">
+  <div class="bay head">
+    <div class="eyebrow"><i></i><p class="tag">Location 07 · What happens next</p></div>
+    <h1>Bring a problem you haven't <em>solved yet.</em></h1>
+    <p class="lede">Most useful before there is a plan. <b>No pitch deck, no discovery call.</b> Say what is actually stuck and I will tell you whether I would be any help.</p>
+  </div>
+  <div class="bay mid" style="padding-top:0">
+    <p class="tag v rise">How this usually goes</p>
+    <div class="mech rise">
+      <div><p class="tag">01</p><h4>A reply, not a funnel</h4><p>An actual answer, usually within a couple of days. If it is not a fit I will say so and point you somewhere better.</p></div>
+      <div><p class="tag">02</p><h4>One hour, no deck</h4><p>A conversation about the problem. If it is useful on its own, that is a fine place for it to end.</p></div>
+      <div><p class="tag">03</p><h4>Written back to you</h4><p>My read on what is going on, in writing, before any proposal. Disagree with it and we have both saved a month.</p></div>
+      <div><p class="tag">04</p><h4><em>Then, maybe, work</em></h4><p>Building alongside your team rather than delivering recommendations and leaving.</p></div>
+    </div>
+  </div>
+  <div class="rule"></div>
+  <div class="bay mid">
+    <form class="form rise" id="form" novalidate>
+      <div class="fd"><label for="n">Your name</label><input id="n" type="text" placeholder="Who's asking"></div>
+      <div class="fd"><label for="e">Where to reply</label><input id="e" type="email" placeholder="you@somewhere"></div>
+      <div class="fd"><label for="m">What's stuck</label><textarea id="m" rows="4" placeholder="The version you'd say out loud, not the tidied-up one"></textarea></div>
+      <button class="send" type="submit"><span id="st">Send it</span><i></i></button>
+    </form>
+    <div class="chans rise">
+      <div><p class="tag">Thinking in public</p><a href="#" onclick="return false">Writing</a></div>
+      <div><p class="tag">Implementation</p><a href="#" onclick="return false">GitHub</a></div>
+      <div><p class="tag">Everything else</p><a href="#" onclick="return false">LinkedIn</a></div>
+    </div>
+  </div>
+  <footer class="tail"><p>shaas<i>.</i>ai</p><p>Location 07<br>Form is a mock — nothing is sent</p></footer>
+</section>
+
+</main>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   THE WORLD — raw WebGL, raymarched volumetric space.
+   No shader library. Pages are locations inside one
+   continuous volume; navigating moves the camera.
+   ═══════════════════════════════════════════════════ */
+(function(){
+'use strict';
+var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- locations: each is a region of the same world ---- */
+var LOC = {
+  home:     {depth:0.00, density:0.62, hue:0.00, lx:0.72, ly:0.30, lift:1.00},
+  thinking: {depth:1.60, density:0.80, hue:0.06, lx:0.26, ly:0.24, lift:0.86},
+  work:     {depth:3.10, density:0.52, hue:-0.05, lx:0.80, ly:0.62, lift:0.94},
+  valor:    {depth:4.70, density:0.95, hue:0.12, lx:0.50, ly:0.16, lift:1.14},
+  writing:  {depth:6.20, density:0.44, hue:-0.09, lx:0.18, ly:0.70, lift:0.78},
+  about:    {depth:7.60, density:0.58, hue:0.03, lx:0.66, ly:0.44, lift:0.88},
+  connect:  {depth:9.10, density:0.34, hue:0.09, lx:0.48, ly:0.30, lift:1.06}
+};
+var ORDER = ['home','thinking','work','valor','writing','about','connect'];
+
+var VERT =
+'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+
+var FRAG = [
+'precision highp float;',
+'uniform vec2  uRes;',
+'uniform float uTime;',
+'uniform float uDepth;',   // travel through the volume
+'uniform float uScroll;',  // local scroll within a location
+'uniform vec2  uPtr;',
+'uniform float uDens;',
+'uniform float uHue;',
+'uniform vec2  uLight;',
+'uniform float uLift;',
+
+'float hash(vec3 p){p=fract(p*0.3183099+vec3(0.71,0.113,0.419));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}',
+'float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);',
+' return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),',
+'            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}',
+'float fbm(vec3 p){float v=0.0,a=0.58;for(int i=0;i<3;i++){v+=a*noise(p);p=p*2.05+vec3(1.7,9.2,3.3);a*=0.5;}return v;}',
+
+'void main(){',
+'  vec2 uv=(gl_FragCoord.xy-0.5*uRes)/uRes.y;',
+'  vec3 ro=vec3(uPtr.x*0.30, uPtr.y*0.18, -(uDepth*2.4+uScroll*1.7+uTime*0.055));',
+'  vec3 rd=normalize(vec3(uv.x, uv.y-uPtr.y*0.05, 1.25));',
+
+'  vec3 lp=vec3((uLight.x-0.5)*2.2,(0.5-uLight.y)*1.5, ro.z+2.4);',
+'  vec3 violet=vec3(0.616,0.306,0.867);',
+'  vec3 warm=vec3(0.72,0.46,0.95);',
+'  vec3 lcol=mix(violet,warm,clamp(uHue+0.5,0.0,1.0));',
+
+'  vec3 acc=vec3(0.0); float trans=1.0; float t=0.55;',
+'  for(int i=0;i<20;i++){',
+'    vec3 pos=ro+rd*t;',
+'    float d=fbm(pos*0.85+vec3(0.0,0.0,uTime*0.02));',
+'    d=smoothstep(0.42,0.92,d)*uDens;',
+'    if(d>0.001){',
+'      float dl=length(pos-lp);',
+'      float att=1.0/(1.0+dl*dl*0.55);',
+'      vec3 s=lcol*att*2.35 + vec3(0.055,0.055,0.075);',
+'      float a=d*0.152;',
+'      acc+=s*a*trans; trans*=(1.0-a);',
+'    }',
+'    t+=0.175+t*0.058;',
+'    if(trans<0.03) break;',
+'  }',
+
+'  float dl2=length(vec3(uv,0.0)-vec3((uLight.x-0.5)*2.0,(0.5-uLight.y)*1.3,0.0));',
+'  acc+=lcol*exp(-dl2*2.9)*0.30*uLift;',
+
+'  vec3 col=acc*uLift+vec3(0.019,0.019,0.026);',
+'  float vig=smoothstep(1.35,0.30,length(uv*vec2(0.82,1.0)));',
+'  col*=0.42+0.58*vig;',
+'  col=col/(1.0+col);',                 // reinhard, keeps it filmic not blown out
+'  col=pow(col,vec3(0.855));',
+'  float g=hash(vec3(gl_FragCoord.xy,floor(uTime*24.0)));',
+'  col+=(g-0.5)*0.028;',
+'  gl_FragColor=vec4(col,1.0);',
+'}'].join('\n');
+
+var cv=document.getElementById('world'), gl=null;
+try{ gl=cv.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'})
+       ||cv.getContext('experimental-webgl'); }catch(e){}
+
+var U={}, dpr=1, running=true;
+
+function sh(type,src){var s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.warn(gl.getShaderInfoLog(s));return null;}return s;}
+
+function initGL(){
+  var v=sh(gl.VERTEX_SHADER,VERT), f=sh(gl.FRAGMENT_SHADER,FRAG);
+  if(!v||!f) return false;
+  var pr=gl.createProgram(); gl.attachShader(pr,v); gl.attachShader(pr,f); gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){console.warn(gl.getProgramInfoLog(pr));return false;}
+  gl.useProgram(pr);
+  var b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  var loc=gl.getAttribLocation(pr,'p'); gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  ['uRes','uTime','uDepth','uScroll','uPtr','uDens','uHue','uLight','uLift']
+    .forEach(function(n){U[n]=gl.getUniformLocation(pr,n);});
+  return true;
+}
+
+if(!gl || !initGL()){ document.body.classList.add('no-gl'); gl=null; }
+
+/* Volumetrics are low-frequency: render small, let the browser upscale.
+   Costs ~4x less than native res and the softness suits the material. */
+var RES=0.55;
+function resize(){
+  if(!gl) return;
+  dpr=Math.min(window.devicePixelRatio||1, 1.5)*RES;
+  var w=Math.max(2,Math.floor(innerWidth*dpr)), h=Math.max(2,Math.floor(innerHeight*dpr));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;gl.viewport(0,0,w,h);}
+}
+addEventListener('resize',resize,{passive:true}); resize();
+
+/* ---- state, eased toward targets so travel feels continuous ---- */
+var S={depth:0,dens:.62,hue:0,lx:.72,ly:.30,lift:1,scroll:0,px:0,py:0};
+var T=Object.assign({},S), ptr={x:0,y:0};
+
+addEventListener('pointermove',function(e){
+  ptr.x=(e.clientX/innerWidth)*2-1; ptr.y=(e.clientY/innerHeight)*2-1;
+},{passive:true});
+
+document.addEventListener('visibilitychange',function(){running=!document.hidden;});
+
+function travel(name){
+  var L=LOC[name]||LOC.home;
+  T.depth=L.depth; T.dens=L.density; T.hue=L.hue;
+  T.lx=L.lx; T.ly=L.ly; T.lift=L.lift;
+}
+
+/* Adaptive quality: step down rather than stutter. If even the
+   lowest tier can't hold up, hand off to the CSS fallback. */
+var TIERS=[0.55,0.40,0.28], tier=0, last=0, slow=0, checked=0;
+function guard(now){
+  if(calm||!gl) return;
+  if(last){
+    var dt=now-last;
+    if(dt>34) slow++; else slow=Math.max(0,slow-1);
+    if(slow>45 && checked<TIERS.length-1){
+      checked++; tier=checked; RES=TIERS[tier]; slow=0; resize();
+    } else if(slow>90 && checked>=TIERS.length-1){
+      document.body.classList.add('no-gl'); gl=null;
+    }
+  }
+  last=now;
+}
+
+var t0=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!gl||!running) return;
+  guard(now);
+  if(!gl) return;            // guard may have handed off to the CSS fallback
+  var k=calm?1:0.045;
+  S.depth+=(T.depth-S.depth)*k; S.dens+=(T.dens-S.dens)*k; S.hue+=(T.hue-S.hue)*k;
+  S.lx+=(T.lx-S.lx)*k; S.ly+=(T.ly-S.ly)*k; S.lift+=(T.lift-S.lift)*k;
+  S.px+=(ptr.x-S.px)*0.05; S.py+=(ptr.y-S.py)*0.05;
+  var h=document.documentElement.scrollHeight-innerHeight;
+  T.scroll=h>0?scrollY/h:0; S.scroll+=(T.scroll-S.scroll)*0.09;
+
+  gl.uniform2f(U.uRes,cv.width,cv.height);
+  gl.uniform1f(U.uTime,calm?12.0:(now-t0)*0.001);
+  gl.uniform1f(U.uDepth,S.depth);
+  gl.uniform1f(U.uScroll,S.scroll);
+  gl.uniform2f(U.uPtr,calm?0:S.px,calm?0:S.py);
+  gl.uniform1f(U.uDens,S.dens);
+  gl.uniform1f(U.uHue,S.hue);
+  gl.uniform2f(U.uLight,S.lx,S.ly);
+  gl.uniform1f(U.uLift,S.lift);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+requestAnimationFrame(frame);
+
+/* ═══ TYPE: per-character reveal, Splitting-style ═══ */
+function split(el){
+  if(el.dataset.done) return; el.dataset.done='1';
+  var html=el.innerHTML, out='', tag=false, n=0;
+  for(var i=0;i<html.length;i++){
+    var c=html[i];
+    if(c==='<'){tag=true; out+=c; continue;}
+    if(c==='>'){tag=false; out+=c; continue;}
+    if(tag){out+=c; continue;}
+    if(c===' '){out+=' '; continue;}
+    out+='<span class="ch" style="animation-delay:'+(0.16+n*0.017).toFixed(3)+'s">'+c+'</span>';
+    n++;
+  }
+  el.innerHTML=out;
+}
+
+/* ═══ REVEAL ═══ */
+var io=new IntersectionObserver(function(es){
+  es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+},{threshold:0.06,rootMargin:'0px 0px -6% 0px'});
+function watch(scope){
+  scope.querySelectorAll('.rise').forEach(function(el,i){
+    el.style.transitionDelay=Math.min(i*60,220)+'ms'; io.observe(el);
+  });
+}
+
+/* ═══ ROUTING = TRAVEL ═══ */
+var locs={}, btns=[];
+document.querySelectorAll('.loc').forEach(function(s){locs[s.id.replace('loc-','')]=s;});
+document.querySelectorAll('.index button').forEach(function(b){btns.push(b);});
+var gb=document.getElementById('gb'), gu=document.getElementById('gu');
+
+function go(name){
+  if(!locs[name]) name='home';
+  Object.keys(locs).forEach(function(k){locs[k].classList.toggle('here',k===name);});
+  btns.forEach(function(b){b.classList.toggle('on',b.dataset.go===name);});
+  scrollTo(0,0);
+  var live=locs[name];
+  live.querySelectorAll('.rise').forEach(function(e){e.classList.remove('in');});
+  watch(live);
+  travel(name);
+  document.body.classList.toggle('is-travelling', name!=='home');
+  var hero=live.querySelector('[data-split]');
+  if(hero&&!calm){ hero.classList.remove('lit'); split(hero); void hero.offsetWidth; hero.classList.add('lit'); }
+  else if(hero){ split(hero); hero.classList.add('lit'); }
+  var i=ORDER.indexOf(name);
+  gu.textContent=String(i+1).padStart(2,'0')+' / 07';
+  document.title = name==='home' ? 'Shaas — AI is a better way of thinking'
+                                 : name.charAt(0).toUpperCase()+name.slice(1)+' — Shaas';
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-go]'); if(!t) return; e.preventDefault(); go(t.dataset.go);
+});
+
+/* ═══ CHROME + DEPTH GAUGE ═══ */
+var chrome=document.getElementById('chrome'), tick=null;
+function onScroll(){
+  if(tick) return;
+  tick=requestAnimationFrame(function(){
+    var y=scrollY, h=document.documentElement.scrollHeight-innerHeight;
+    chrome.classList.toggle('sunk',y>20);
+    var p=h>0?Math.min(y/h,1):0;
+    gb.style.height=(p*100)+'vh';
+    gu.style.top=(p*100)+'vh';
+    tick=null;
+  });
+}
+addEventListener('scroll',onScroll,{passive:true});
+addEventListener('resize',onScroll,{passive:true});
+
+/* ═══ MOCK FORM ═══ */
+var form=document.getElementById('form');
+if(form) form.addEventListener('submit',function(e){
+  e.preventDefault();
+  var s=document.getElementById('st'), was=s.textContent;
+  s.textContent='Not wired up yet'; setTimeout(function(){s.textContent=was;},2200);
+});
+
+/* ═══ BOOT ═══ */
+watch(document);
+var h0=document.querySelector('#loc-home [data-split]');
+split(h0); h0.classList.add('lit');
+gu.textContent='01 / 07';
+travel('home');
+onScroll();
+})();
+</script>
+</body>
+</html>
